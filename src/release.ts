@@ -6,7 +6,7 @@ import { quality } from "./quality.js";
 import { id,object,type Registry } from "./registry.js";
 import { schedule } from "./schedule.js";
 
-interface ReleaseRequest {
+export interface ReleaseRequest {
   label:string;
   shows:string[];
   policy:"all"|"partial";

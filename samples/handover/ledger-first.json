@@ -1,0 +1,83 @@
+{
+  "id": "ledger-first",
+  "handover": "ho-river-km-001",
+  "claims": [
+    {
+      "schema": 1,
+      "id": "claim-first-place",
+      "handover": "ho-river-km-001",
+      "show": "First",
+      "entry": "alt-place",
+      "role": "alternate",
+      "label": "River.km.vtt",
+      "file": "placeKm.vtt",
+      "seq": 1,
+      "track": {
+        "film": "River",
+        "language": "km",
+        "version": "placeKm",
+        "digest": "202dc30d94624b713f5d3cb29acb65c32348117067c4df10b6917c2a023fa74d",
+        "size": 321
+      },
+      "registry": "ae87911505473965db2038cf73b2ed0065b0e48fe6c4f992f6c4bcad417c987e",
+      "proof": {
+        "schema": 1,
+        "show": "First",
+        "film": "River",
+        "language": "km",
+        "version": "placeKm",
+        "assets": "202dc30d94624b713f5d3cb29acb65c32348117067c4df10b6917c2a023fa74d",
+        "registry": "ae87911505473965db2038cf73b2ed0065b0e48fe6c4f992f6c4bcad417c987e",
+        "content": "708bd1d0c29b377d1110074a03c611305d315923b6b53987dd1c3f2da3f0645d",
+        "count": 4,
+        "chosen": [
+          {
+            "id": "s00001",
+            "from": 1000,
+            "to": 5200,
+            "cue": "P1",
+            "source": {
+              "from": 8,
+              "to": 97
+            },
+            "status": "regular"
+          },
+          {
+            "id": "s00002",
+            "from": 9000,
+            "to": 16000,
+            "cue": "P2",
+            "source": {
+              "from": 99,
+              "to": 176
+            },
+            "status": "regular"
+          },
+          {
+            "id": "s00003",
+            "from": 20000,
+            "to": 27000,
+            "cue": "P3",
+            "source": {
+              "from": 178,
+              "to": 252
+            },
+            "status": "regular"
+          },
+          {
+            "id": "s00004",
+            "from": 32000,
+            "to": 38000,
+            "cue": "P4",
+            "source": {
+              "from": 254,
+              "to": 319
+            },
+            "status": "regular"
+          }
+        ],
+        "seal": "8d7561d0136b420260565b641c237c1921b0c3261aa3ccc2bda242c445c3f68a"
+      }
+    }
+  ]
+}

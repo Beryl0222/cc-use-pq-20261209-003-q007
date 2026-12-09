@@ -1,0 +1,8 @@
+{
+  "label": "route-km",
+  "shows": [
+    "First",
+    "Second"
+  ],
+  "policy": "partial"
+}

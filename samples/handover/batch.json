@@ -1,0 +1,44 @@
+{
+  "id": "batch-before-main",
+  "declarations": [
+    {
+      "id": "d-place",
+      "entry": "alt-place",
+      "file": "placeKm.vtt",
+      "track": {
+        "film": "River",
+        "language": "km",
+        "version": "placeKm",
+        "size": 321,
+        "digest": "202dc30d94624b713f5d3cb29acb65c32348117067c4df10b6917c2a023fa74d"
+      },
+      "seq": 2
+    },
+    {
+      "id": "d-wide",
+      "entry": "alt-wide",
+      "file": "wideKm.vtt",
+      "track": {
+        "film": "River",
+        "language": "km",
+        "version": "wideKm",
+        "size": 221,
+        "digest": "564d5f0ab6176a671569f632a7415cb8a7cb7352ee09c3eba9e71c000d36e419"
+      },
+      "seq": 3
+    },
+    {
+      "id": "d-broken",
+      "entry": "alt-broken",
+      "file": "broken.vtt",
+      "track": {
+        "film": "River",
+        "language": "km",
+        "version": "runBroken",
+        "size": 102,
+        "digest": "5414982c89b808869462da5129825c2adcbde6859af01fbb4eeedd4310298bb4"
+      },
+      "seq": 4
+    }
+  ]
+}

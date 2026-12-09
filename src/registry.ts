@@ -123,6 +123,18 @@ export class Registry {
     return {show,film:this.films.get(show.film)!,venue:this.venues.get(show.venue)!};
   }
 
+  film(id:string):Film {
+    const film=this.films.get(id);
+    demand(film,"film",0,0,"找不到指定影片");
+    return film;
+  }
+
+  venue(id:string):Venue {
+    const venue=this.venues.get(id);
+    demand(venue,"venue",0,0,"找不到指定场地");
+    return venue;
+  }
+
   entries() {
     return [...this.shows.values()].sort((a,b)=>a.start-b.start || (a.id<b.id?-1:Number(a.id>b.id)));
   }

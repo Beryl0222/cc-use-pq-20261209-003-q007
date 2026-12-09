@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { dirname } from "node:path";
 import { manufacture,scriptFrom } from "./author.js";
 import { circuit,circuitTeam } from "./circuit.js";
 import { blackoutAudit,density } from "./diagnostics.js";
@@ -17,6 +19,27 @@ import { compareShows } from "./compare-show.js";
 
 import { agenda,readAgenda } from "./agenda.js";
 
+import {
+  appendClaims,
+  assertHandoverReport,
+  buildClaim,
+  claimCheck,
+  handoverEntries,
+  nextSeq,
+  planHandover,
+  readClaimOrLedger,
+  readClaimsLedger,
+  readDeclarationBatch,
+  readHandover,
+  resolveBatch,
+  type Claim,
+} from "./handover.js";
+
+const handoverBatchOptions=[
+  "handover","manifest","batch","declarations","catalog",
+  "claims","ledger","request","output",
+] as const;
+
 const commands={
   agenda:["agenda"],
   library:["catalog"],
@@ -28,6 +51,17 @@ const commands={
   blackout:["show"],
   release:["request","output"],
   "release-check":["request","receipt"],
+  handover:[...handoverBatchOptions],
+  handoff:[...handoverBatchOptions],
+  dispatch:[...handoverBatchOptions],
+  roster:[...handoverBatchOptions],
+  "handover-check":["handover","manifest","batch","declarations","catalog","claims","ledger","request","receipt"],
+  "handoff-check":["handover","manifest","batch","declarations","catalog","claims","ledger","request","receipt"],
+  claim:["handover","manifest","batch","declarations","catalog","claims","ledger","request","output","show","entry","claim-id"],
+  "claim-check":["claim","claim-file","claims","ledger","handover","manifest","show"],
+  switch:[...handoverBatchOptions],
+  cutover:[...handoverBatchOptions],
+  recheck:["claim","claim-file","claims","ledger","handover","manifest","show"],
   inspect:["partial","after","limit","from","to"],
   compare:["widths"],
   variants:["other-file","other-track","unchanged"],
@@ -81,6 +115,23 @@ class Options{
   }
 }
 
+async function handoverContext(options:Options){
+  const registry=new Registry(await readConfig(options.value("registry")));
+  const handoverPath=options.optional("handover")??options.optional("manifest");
+  demand(handoverPath,"option",0,0,"缺少 --handover 交接材料");
+  const handover=readHandover(await readConfig(handoverPath));
+  const batchPath=options.optional("batch")??options.optional("declarations")??options.optional("catalog");
+  demand(batchPath,"option",0,0,"缺少 --batch 文件声明批次");
+  const batch=readDeclarationBatch(await readConfig(batchPath));
+  const chunk=options.number("chunk",1024*1024,8192);
+  const resolved=await resolveBatch(handover,dirname(batchPath),batch,chunk);
+  const claimsPath=options.optional("claims")??options.optional("ledger");
+  const ledger=claimsPath?readClaimsLedger(await readConfig(claimsPath,64*1024*1024)):null;
+  const requestPath=options.optional("request");
+  const request=requestPath?releaseRequest(await readConfig(requestPath)):null;
+  return {registry,handover,batch,resolved,ledger,request};
+}
+
 async function run(command:Command,options:Options){
   if(command==="author"){
     const draft=manufacture(await readConfig(options.value("script"),32*1024*1024));
@@ -105,6 +156,78 @@ async function run(command:Command,options:Options){
     const registry=new Registry(await readConfig(options.value("registry")));
     const locale=options.optional("language");
     return venuesForFilm(registry,id(options.value("film"),"film"),locale?language(locale):undefined);
+  }
+  if(command==="handover"||command==="handoff"||command==="dispatch"||command==="roster"){
+    const ctx=await handoverContext(options);
+    const report=planHandover(ctx.registry,ctx.handover,ctx.resolved,ctx.ledger,ctx.request);
+    if(options.optional("output")) await writeResult(options.value("output"),JSON.stringify(report,null,2)+"\n");
+    return report;
+  }
+  if(command==="handover-check"||command==="handoff-check"){
+    const ctx=await handoverContext(options);
+    const receipt=await readConfig(options.value("receipt"),64*1024*1024);
+    return assertHandoverReport(ctx.registry,ctx.handover,ctx.resolved,ctx.ledger,ctx.request,receipt);
+  }
+  if(command==="claim"){
+    const ctx=await handoverContext(options);
+    const showId=id(options.value("show"),"show");
+    if(ctx.ledger?.claims.some(claim=>claim.show===showId)){
+      throw new MaterialError("already_claimed",0,0,"该场次已经领用，旧领用记录保持原证据");
+    }
+    const cut=releaseRequest({label:"claim",shows:[showId],policy:"partial"});
+    const report=planHandover(ctx.registry,ctx.handover,ctx.resolved,ctx.ledger,cut);
+    const row=report.assignments.find(item=>item.show===showId);
+    demand(row,"claim_show",0,0,"交接清单中没有该场次");
+    const forcedEntry=options.optional("entry");
+    const entryId=forcedEntry??row.chosen;
+    demand(entryId,"claim_entry",0,0,"该场当前没有可领用的合格条目");
+    const entry=handoverEntries(ctx.handover).find(item=>item.id===entryId);
+    if(!entry) throw new MaterialError("claim_entry",0,0,"指定的授权条目不存在");
+    if(forcedEntry){
+      const candidate=row.candidates.find(item=>item.entry===forcedEntry);
+      demand(candidate?.eligible,"entry_not_eligible",0,0,"指定候补未通过适用范围或同样的质量复核");
+    }else if(row.state==="blocked"){
+      throw new MaterialError("not_assignable",0,0,
+        "该场没有可领用的合格条目："+row.reasons.map(reason=>reason.code).join(","));
+    }
+    const track=ctx.resolved.tracks.get(entry.id);
+    if(!track||!track.completed){
+      throw new MaterialError("material_incomplete",0,0,"指定条目的字幕材料不完整，不能领用");
+    }
+    const claimId=options.optional("claim-id")??("claim-"+randomUUID());
+    const claim=buildClaim({
+      registry:ctx.registry,handover:ctx.handover,entry,showId,track,
+      file:ctx.resolved.sources.get(entry.id)??entry.label,seq:nextSeq(ctx.ledger),claimId,
+    });
+    const ledger=appendClaims(ctx.ledger,ctx.handover.id,[claim]);
+    const output=options.optional("output");
+    if(output) await writeResult(output,JSON.stringify(ledger,null,2)+"\n");
+    return {claim,ledger:{id:ledger.id,count:ledger.claims.length},output:output??null};
+  }
+  if(command==="switch"||command==="cutover"){
+    const ctx=await handoverContext(options);
+    const report=planHandover(ctx.registry,ctx.handover,ctx.resolved,ctx.ledger,ctx.request);
+    const claims:Claim[]=[];
+    let seq=nextSeq(ctx.ledger);
+    for(const row of report.assignments.filter(item=>item.state==="primary")){
+      const entry=handoverEntries(ctx.handover).find(item=>item.id===row.chosen);
+      const track=entry?ctx.resolved.tracks.get(entry.id):undefined;
+      if(!entry||!track||!track.completed) continue;
+      claims.push(buildClaim({
+        registry:ctx.registry,handover:ctx.handover,entry,showId:row.show,track,
+        file:ctx.resolved.sources.get(entry.id)??entry.label,seq:seq++,claimId:"switch-"+randomUUID(),
+      }));
+    }
+    const ledger=appendClaims(ctx.ledger,ctx.handover.id,claims);
+    const output=options.optional("output");
+    if(output) await writeResult(output,JSON.stringify(ledger,null,2)+"\n");
+    return {
+      handover:ctx.handover.id,switchable:report.switchable,
+      switched:claims.map(claim=>({show:claim.show,entry:claim.entry,claim:claim.id,seal:claim.proof.seal})),
+      held:report.held,
+      review:report.review.map(row=>({show:row.show,reasons:row.reasons.map(reason=>reason.code)})),
+      ledger:{id:ledger.id,count:ledger.claims.length},output:output??null,
+    };
   }
   const path=options.value("file");
   const trackId=trackIdentity(await readConfig(options.value("track"),32768));
@@ -142,6 +265,16 @@ async function run(command:Command,options:Options){
     const result=release(registry,parsed,request);
     if(options.optional("output")) await writeResult(options.value("output"),JSON.stringify(result,null,2)+"\n");
     return result;
+  }
+  if(command==="claim-check"||command==="recheck"){
+    const claimPath=options.optional("claim")??options.optional("claim-file");
+    demand(claimPath,"option",0,0,"缺少 --claim 领用记录或台账");
+    const claimValue=await readConfig(claimPath,64*1024*1024);
+    const claim=readClaimOrLedger(claimValue,options.optional("show"));
+    const handoverPath=options.optional("handover")??options.optional("manifest");
+    demand(handoverPath,"option",0,0,"缺少 --handover 交接材料");
+    const handover=readHandover(await readConfig(handoverPath));
+    return claimCheck(registry,handover,claim,parsed);
   }
   const plan=schedule(registry,options.value("show"),parsed);
   switch(command){

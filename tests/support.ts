@@ -13,7 +13,7 @@ export async function sample(){
   return {definition,script,registry:new Registry(definition),draft:manufacture(script)};
 }
 
-export function identity(bytes:Buffer,base?:Identity){
+export function identity(bytes:Buffer,base?:Partial<Identity>){
   return {film:"River",language:"km",version:"test",...base,
     size:bytes.length,digest:createHash("sha256").update(bytes).digest("hex")};
 }

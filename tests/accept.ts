@@ -46,3 +46,52 @@ await temp(async folder=>{
   assert.equal(JSON.parse(denied.stderr).code,"truncated_cue");
   console.log("跨块字幕、场次停显、原件回查、正式放映包和坏尾拒绝均通过");
 });
+
+await temp(async folder=>{
+  const hoReg=["--registry","samples/registry.json"];
+  const ho=["--handover","samples/handover/manifest.json"];
+  const hoRequest=["--request","samples/handover/request.json"];
+  const batch=["--batch","samples/handover/batch.json"];
+  const batchMain=["--batch","samples/handover/batch-main.json"];
+
+  const first=run("handover",...hoReg,...ho,...batch,...hoRequest);
+  assert.deepEqual(first.items.map((row:any)=>[row.show,row.state,row.entry]),
+    [["First","alternate","alt-place"],["Second","alternate","alt-wide"]]);
+  assert.ok(first.declarations.some((row:any)=>row.id==="d-broken"&&row.code==="truncated_cue"));
+  assert.equal(first.items[0].options[0].entry,"alt-place");
+  assert.equal(first.items[0].options[0].placeTerms[0].found,true);
+
+  const receipt=join(folder,"handover-receipt.json");
+  run("handover",...hoReg,...ho,...batch,...hoRequest,"--output",receipt);
+  assert.equal(run("handover-check",...hoReg,...ho,...batch,...hoRequest,"--receipt",receipt).verified,true);
+
+  // First 已领走特定地名词候补并冻结尾据；主轨到达后只有未交付的 Second 可切回。
+  const held=run("handover",...hoReg,...ho,...batchMain,
+    "--claims","samples/handover/ledger-first.json",...hoRequest);
+  assert.deepEqual(held.held,["First"]);
+  assert.deepEqual(held.switchable,["Second"]);
+  assert.equal(held.items[0].claim.id,"claim-first-place");
+
+  const ledger=join(folder,"ledger-after-switch.json");
+  const switched=run("switch",...hoReg,...ho,...batchMain,
+    "--claims","samples/handover/ledger-first.json",...hoRequest,"--output",ledger);
+  assert.deepEqual(switched.switchable,["Second"]);
+  assert.equal(switched.switched[0].entry,"main-km");
+  const again=run("handover",...hoReg,...ho,...batchMain,"--claims",ledger,...hoRequest);
+  assert.deepEqual(again.held,["First","Second"]);
+  assert.deepEqual(again.switchable,[]);
+
+  // 已领走的候补复查资格、内容回执与实际接收来源。
+  const recheck=run("claim-check",...hoReg,...ho,
+    "--claim","samples/handover/ledger-first.json","--show","First",
+    "--file","samples/handover/placeKm.vtt","--track","samples/handover/placeKm.track.json");
+  assert.equal(recheck.verdict,"confirmed");
+  assert.equal(recheck.content.proofMatches,true);
+
+  // 别名入口与主入口在相同输入下给出同一封签。
+  const alias=run("handoff",...hoReg,...ho,...batchMain,
+    "--claims","samples/handover/ledger-first.json",...hoRequest);
+  assert.equal(alias.seal,held.seal);
+  assert.deepEqual(alias.switchable,["Second"]);
+  console.log("交接范围、顺序无关归集、同质量复核、领用冻结、主轨切回与来源复查均通过");
+});

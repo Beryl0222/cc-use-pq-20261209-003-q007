@@ -1,0 +1,91 @@
+{
+  "id": "ho-river-km-001",
+  "film": "River",
+  "language": "km",
+  "primary": {
+    "id": "main-km",
+    "label": "River.km.vtt",
+    "track": {
+      "film": "River",
+      "language": "km",
+      "version": "runMain",
+      "size": 274,
+      "digest": "cd22a94e57a7c10bbbfb6c42ba9e3da6b0b0d97c677e542b191dc584219d6a79"
+    },
+    "scope": {
+      "venues": [
+        "village",
+        "school"
+      ],
+      "regions": [
+        "km"
+      ],
+      "places": []
+    }
+  },
+  "alternates": [
+    {
+      "id": "alt-place",
+      "label": "River.km.vtt",
+      "track": {
+        "film": "River",
+        "language": "km",
+        "version": "placeKm",
+        "size": 321,
+        "digest": "202dc30d94624b713f5d3cb29acb65c32348117067c4df10b6917c2a023fa74d"
+      },
+      "scope": {
+        "venues": [
+          "village"
+        ],
+        "regions": [
+          "km"
+        ],
+        "places": [
+          "红灯路"
+        ]
+      }
+    },
+    {
+      "id": "alt-wide",
+      "label": "River.km.wide.vtt",
+      "track": {
+        "film": "River",
+        "language": "km",
+        "version": "wideKm",
+        "size": 221,
+        "digest": "564d5f0ab6176a671569f632a7415cb8a7cb7352ee09c3eba9e71c000d36e419"
+      },
+      "scope": {
+        "venues": [
+          "village",
+          "school"
+        ],
+        "regions": [
+          "km"
+        ],
+        "places": []
+      }
+    },
+    {
+      "id": "alt-broken",
+      "label": "River.km.broken.vtt",
+      "track": {
+        "film": "River",
+        "language": "km",
+        "version": "runBroken",
+        "size": 102,
+        "digest": "5414982c89b808869462da5129825c2adcbde6859af01fbb4eeedd4310298bb4"
+      },
+      "scope": {
+        "venues": [
+          "village"
+        ],
+        "regions": [
+          "km"
+        ],
+        "places": []
+      }
+    }
+  ]
+}
